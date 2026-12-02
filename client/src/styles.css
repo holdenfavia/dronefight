@@ -750,3 +750,23 @@ kbd {
 /* The meters are on the fighters' bodies too (ADR-0084): ten cards keep to the percent, name and stocks. */
 .cards.many .sig, .cards.many .team-name { display: none; }
 .cards.many .card { padding: 2px 8px 2px 2px; border-bottom-width: 4px; }
+
+/* Alternate skins (ADR-0092): ‹ name › under the fighter's name on a player panel. */
+.skin-row { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 4px; }
+.skin-name { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); min-width: 9em; text-align: center; }
+.skin-step {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--slot);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--slot) 20%, transparent);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+}
+.skin-step:hover { background: var(--slot); color: var(--ink); }
+.slots.many .skin-name { min-width: 0; font-size: 11px; }

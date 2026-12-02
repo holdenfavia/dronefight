@@ -9,6 +9,7 @@ import { MAX_ROOM_MEMBERS, type ClientMessage, type RoomMember, type ServerMessa
 import { OnlineMatch } from './match.js';
 import { defaultProfile, type Profile } from '../../shared/profile.js';
 import { activeSeasons, availableStages, randomPool } from '../../shared/seasons.js';
+import { skinCount } from '../../shared/skins.js';
 import type { StageId } from '../../shared/fighter/stages.js';
 
 export interface Peer {
@@ -28,6 +29,8 @@ interface Member {
   bans: StageId[];
   /** Personal tag and color (ADR-0083). */
   profile: Profile;
+  /** Their fighter's alternate skin (ADR-0092). */
+  skin: number;
 }
 
 interface Room {
@@ -82,6 +85,9 @@ export class RoomManager {
         const at = this.peerRoom.get(peer);
         if (!at) return;
         const m = at.room.members.get(at.id)!;
+        // A new fighter starts in its default look unless the pick says which skin (ADR-0092).
+        if (msg.skin !== undefined) m.skin = msg.skin;
+        else if (msg.fighter !== m.fighter) m.skin = 0;
         m.fighter = msg.fighter;
         m.ready = msg.ready;
         if (msg.team !== undefined) m.team = msg.team;
@@ -173,13 +179,16 @@ export class RoomManager {
   private startMatch(room: Room): void {
     const s = room.settings;
     const teams = !!s.teams;
-    const fighters: MatchFighter[] = [...room.members.entries()].map(([id, m]) => ({ fighter: m.fighter, member: id, level: 0, team: teams ? m.team : -1, tag: m.profile.tag, color: m.profile.color }));
+    const fighters: MatchFighter[] = [...room.members.entries()].map(([id, m]) => ({ fighter: m.fighter, member: id, level: 0, team: teams ? m.team : -1, tag: m.profile.tag, color: m.profile.color, skin: m.skin }));
     // CPUs are drawn from the everyday cast plus the fighters of the seasonal events on today (ADR-0082).
     const seasons = activeSeasons(this.now());
     const pool = randomPool(seasons);
     s.cpus.forEach((level, i) => {
       if (fighters.length >= MATCH.maxFighters) return;
-      fighters.push({ fighter: pool[Math.floor(this.random() * pool.length)]!, member: -1, level, team: teams ? (s.cpuTeams?.[i] ?? 0) : -1 });
+      const fighter = pool[Math.floor(this.random() * pool.length)]!;
+      // CPUs wear a random skin (ADR-0092).
+      const skin = Math.floor(this.random() * skinCount(fighter));
+      fighters.push({ fighter, member: -1, level, team: teams ? (s.cpuTeams?.[i] ?? 0) : -1, skin });
     });
     const rules = { ...s.rules, friendlyFire: teams && !!s.friendlyFire };
     // Stage pick and ban (ADR-0086): with it on, a stage anyone banned is never played; Random draws from the
@@ -207,7 +216,7 @@ export class RoomManager {
     const taken = new Set([...room.members.values()].map((m) => m.fighter));
     const fighter = FIGHTER_IDS.find((f) => !taken.has(f)) ?? FIGHTER_IDS[0]!;
     const team = startingTeam([...room.members.values()].map((m) => m.team));
-    room.members.set(id, { peer, fighter, ready: false, team, bans: [], profile });
+    room.members.set(id, { peer, fighter, ready: false, team, bans: [], profile, skin: 0 });
     this.peerRoom.set(peer, { room, id });
     trimCpus(room);
     this.broadcastRoom(room);
@@ -221,7 +230,7 @@ export class RoomManager {
   }
 
   private broadcastRoom(room: Room): void {
-    const members: RoomMember[] = [...room.members.entries()].map(([id, m]) => ({ id, fighter: m.fighter, ready: m.ready, team: m.team, bans: m.bans, tag: m.profile.tag, color: m.profile.color }));
+    const members: RoomMember[] = [...room.members.entries()].map(([id, m]) => ({ id, fighter: m.fighter, ready: m.ready, team: m.team, bans: m.bans, tag: m.profile.tag, color: m.profile.color, skin: m.skin }));
     const host = hostOf(room);
     for (const [id, m] of room.members) {
       send(m.peer, { t: 'room', code: room.code, you: id, members, host, settings: room.settings, playing: !!room.match });

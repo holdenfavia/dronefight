@@ -8,6 +8,7 @@ import { PALETTE } from './config';
 import type { FigurePose } from './figures';
 import { drawDressedSeasonal } from './dressedSeasonal';
 import { CHRISTMAS_DRESSED, drawDressedChristmas } from './dressedChristmas';
+import { lookFor } from './skins';
 
 export interface Skeleton {
   H: number;
@@ -37,25 +38,6 @@ export const DRESSED: ReadonlySet<FighterId> = new Set<FighterId>([
   // The Christmas fighters (dressedChristmas.ts, ADR-0091).
   'snowman', 'nutcracker', 'elf', 'santa', 'reindeer', 'gingerbread',
 ]);
-
-/** Fixed colors of each look; the slot color fills the main piece. */
-const LOOK = {
-  skin: '#f2c9a0',
-  skinShade: '#d9a77a',
-  gold: '#e8b23a',
-  steel: '#c7ced6',
-  denim: '#3f5f8f',
-  brawler: { tights: '#1b1b1b', wrap: '#1b1b1b', mask: '#ffffff', fullEyes: '#ff3b1f' },
-  blade: { pants: '#3d2a1c', boots: '#141414', shirt: '#f1e6cf', hat: '#141414', beard: '#3a2418' },
-  spark: { beard: '#f4f4f4', staff: '#6b4226', sand: '#f0c050', glass: '#e8f4ff' },
-  titan: { iron: '#7b828a', ironDark: '#555c64', rivet: '#c9ced3', hot: '#ffb000', rust: '#a65a2a' },
-  ninja: { gi: '#26305a', wrap: '#e9e1cf', eyes: '#ffd23a', steel: '#c7ced6' },
-  gunslinger: { pants: '#3d2a1c', hat: '#2a1a10', bandana: '#2a4a8a', belt: '#5a3418', bullet: '#c7a35a', hot: '#ffd23a' },
-  chef: { jacket: '#fafafa', pants: '#333333', mustache: '#2a1a10', pan: '#2f3338', flame: '#ff9a1a' },
-  ghost: { skin: '#d8fff0', hat: '#1a2a30', glow: '#7affc8' },
-  yoyo: { cap: '#d9233a', shoes: '#fafafa', board: '#c8873a' },
-  bard: { beanie: '#d97a2a', wood: '#d9a046', neck: '#6b4226', boots: '#6b4226' },
-} as const;
 
 /** A darker (k < 1) or lighter (k > 1) version of a #rrggbb color. */
 export function shade(color: string, k: number): string {
@@ -172,6 +154,7 @@ function note(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, co
 
 export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: FigurePose, sk: Skeleton): void {
   const A = pose.color;
+  const K = lookFor(id, pose.skin);
   const meter = Math.max(0, Math.min(1, pose.meter ?? 0));
   const full = pose.ready === true || meter >= 1;
   const { H, lw, headR: r, headY: hy, shoulderY: sy, hipY: hipY, legs, arms, hands } = sk;
@@ -186,7 +169,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
     // ── Brawler: lucha libre. Mask, trunks, boots and cape in the slot color; at full KO meter the mask's eyes
     // burn red and the cape flares out.
     case 'brawler': {
-      const L = LOOK.brawler;
+      const L = K.brawler;
       const flare = full ? 1.6 : 1;
       const wave = Math.sin(t * 0.4) * 1.5;
       ctx.beginPath();
@@ -197,8 +180,8 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       ctx.closePath();
       fill(ctx, shade(A, 0.75), 1.6);
       if (back.leg) { limb(ctx, back.leg, legW, L.tights); limb(ctx, back.leg, legW + 0.6, A, 2); shoe(ctx, back.leg, legW, A); }
-      if (back.arm) { limb(ctx, back.arm, armW, LOOK.skin); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.75, L.wrap); }
-      torso(ctx, sy - 1, hipY + 1, r * 0.95, r * 0.75, LOOK.skin);
+      if (back.arm) { limb(ctx, back.arm, armW, K.skin); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.75, L.wrap); }
+      torso(ctx, sy - 1, hipY + 1, r * 0.95, r * 0.75, K.skin);
       ctx.beginPath();
       ctx.moveTo(-r * 0.78, hipY - 2);
       ctx.lineTo(r * 0.78, hipY - 2);
@@ -210,7 +193,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       ctx.fillRect(-r * 0.78, hipY - 2.6, r * 1.56, 1.4);
       if (front.leg) { limb(ctx, front.leg, legW, L.tights); limb(ctx, front.leg, legW + 0.6, A, 2); shoe(ctx, front.leg, legW, A); }
       if (front.arm) {
-        limb(ctx, front.arm, armW, LOOK.skin);
+        limb(ctx, front.arm, armW, K.skin);
         const hx = front.arm[4]!, hy2 = front.arm[5]!;
         if (full || (pose.rage ?? 0) >= 1) glow(ctx, hx, hy2, armW * 3.4, '#ff3b1f');
         disc(ctx, hx, hy2, armW * 0.8, L.wrap);
@@ -232,16 +215,16 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       eye(ctx, r * 0.5, hy - r * 0.08, Math.max(1, r * 0.15), pose, full ? L.fullEyes : PALETTE.ink);
       ctx.beginPath();
       ctx.ellipse(r * 0.5, hy + r * 0.5, r * 0.22, r * 0.14, 0, 0, Math.PI * 2);
-      fill(ctx, LOOK.skin, 0.8);
+      fill(ctx, K.skin, 0.8);
       break;
     }
 
     // ── Blade: pirate captain. Long coat in the slot color, tricorn, eyepatch, gold earring, a curved cutlass that
     // glints when the edge is sharp.
     case 'blade': {
-      const L = LOOK.blade;
+      const L = K.blade;
       if (back.leg) { limb(ctx, back.leg, legW, L.pants); limb(ctx, back.leg, legW + 1, L.boots, 2); shoe(ctx, back.leg, legW, L.boots); }
-      if (back.arm) { limb(ctx, back.arm, armW, shade(A, 0.8)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, LOOK.skin); }
+      if (back.arm) { limb(ctx, back.arm, armW, shade(A, 0.8)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, K.skin); }
       // Coat tails behind the front leg.
       const tail = hipY + sk.legLen * 0.55;
       ctx.beginPath();
@@ -256,7 +239,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       ctx.fillRect(-r * 0.25, sy, r * 0.55, hipY - sy - 2);
       ctx.fillStyle = PALETTE.ink;
       ctx.fillRect(-r * 0.9, hipY - 4, r * 1.8, 2.4);
-      ctx.fillStyle = LOOK.gold;
+      ctx.fillStyle = K.gold;
       ctx.fillRect(-r * 0.15, hipY - 4.4, r * 0.4, 3.2);
       if (front.leg) { limb(ctx, front.leg, legW, L.pants); limb(ctx, front.leg, legW + 1, L.boots, 2); shoe(ctx, front.leg, legW, L.boots); }
       // The cutlass, behind the front arm: a curved blade from the hand.
@@ -271,9 +254,9 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
         ctx.quadraticCurveTo(h.x + fx * len * 0.6 + nx * 4.5, h.y + fy * len * 0.6 + ny * 4.5, tipX, tipY);
         ctx.quadraticCurveTo(h.x + fx * len * 0.55 - nx * 1.5, h.y + fy * len * 0.55 - ny * 1.5, h.x - nx * 2.2, h.y - ny * 2.2);
         ctx.closePath();
-        fill(ctx, full ? '#ffffff' : LOOK.steel, 1.2);
+        fill(ctx, full ? '#ffffff' : K.steel, 1.2);
         // Gold hand guard.
-        ctx.strokeStyle = LOOK.gold;
+        ctx.strokeStyle = K.gold;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(h.x, h.y, 3.2, Math.atan2(fy, fx) + 0.6, Math.atan2(fy, fx) + P * 1.4);
@@ -285,9 +268,9 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
           star(ctx, h.x + fx * len * 0.55 + nx * 3, h.y + fy * len * 0.55 + ny * 3, 2 + tw * 2, '#ffffff');
         }
       }
-      if (front.arm) { limb(ctx, front.arm, armW, A); disc(ctx, front.arm[4]!, front.arm[5]!, armW * 0.6, LOOK.skin); }
+      if (front.arm) { limb(ctx, front.arm, armW, A); disc(ctx, front.arm[4]!, front.arm[5]!, armW * 0.6, K.skin); }
       // Head: beard, eyepatch, earring, tricorn.
-      disc(ctx, 0, hy, r, LOOK.skin, 1.8);
+      disc(ctx, 0, hy, r, K.skin, 1.8);
       ctx.beginPath();
       ctx.moveTo(-r * 0.95, hy + r * 0.1);
       ctx.quadraticCurveTo(-r * 0.6, hy + r * 1.45, r * 0.4, hy + r * 1.25);
@@ -305,34 +288,52 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       ctx.moveTo(-r * 0.9, hy - r * 0.45);
       ctx.lineTo(r * 0.95, hy - r * 0.05);
       ctx.stroke();
-      ctx.strokeStyle = LOOK.gold;
+      ctx.strokeStyle = K.gold;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(-r * 0.35, hy + r * 0.45, r * 0.22, 0, Math.PI * 2);
       ctx.stroke();
       if (full) star(ctx, -r * 0.35, hy + r * 0.7, 2.5, '#fff6c8');
-      const capY = hy - r * 0.55;
-      ctx.beginPath();
-      ctx.moveTo(-r * 1.75, capY + r * 0.1);
-      ctx.quadraticCurveTo(0, capY + r * 0.55, r * 1.75, capY + r * 0.1);
-      ctx.quadraticCurveTo(r * 1.0, capY - r * 0.35, r * 0.75, capY - r * 1.2);
-      ctx.quadraticCurveTo(0, capY - r * 0.9, -r * 0.75, capY - r * 1.2);
-      ctx.quadraticCurveTo(-r * 1.0, capY - r * 0.35, -r * 1.75, capY + r * 0.1);
-      fill(ctx, L.hat, 1.2);
-      ctx.strokeStyle = LOOK.gold;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(-r * 1.55, capY + r * 0.1);
-      ctx.quadraticCurveTo(0, capY + r * 0.45, r * 1.55, capY + r * 0.1);
-      ctx.stroke();
-      disc(ctx, 0, capY - r * 0.45, r * 0.22, PALETTE.white, 0);
+      if (L.bandana) {
+        // A bandana knotted at the back (Deckhand, Corsair skins).
+        ctx.beginPath();
+        ctx.arc(0, hy, r * 1.06, P * 1.08, P * 1.97);
+        ctx.quadraticCurveTo(0, hy - r * 0.2, -r * 1.02, hy - r * 0.25);
+        ctx.closePath();
+        fill(ctx, L.hat, 1.2);
+        const flap = Math.sin(t * 0.4) * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.9, hy - r * 0.45);
+        ctx.lineTo(-r * 1.9, hy - r * 0.2 + flap);
+        ctx.lineTo(-r * 1.7, hy + r * 0.25 + flap);
+        ctx.lineTo(-r * 0.95, hy - r * 0.2);
+        ctx.closePath();
+        fill(ctx, shade(L.hat, 0.85), 1);
+        for (const [dx, dy] of [[-0.45, -0.65], [0.1, -0.8], [0.6, -0.55]] as const) disc(ctx, r * dx, hy + r * dy, 0.8, PALETTE.white, 0);
+      } else {
+        const capY = hy - r * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.75, capY + r * 0.1);
+        ctx.quadraticCurveTo(0, capY + r * 0.55, r * 1.75, capY + r * 0.1);
+        ctx.quadraticCurveTo(r * 1.0, capY - r * 0.35, r * 0.75, capY - r * 1.2);
+        ctx.quadraticCurveTo(0, capY - r * 0.9, -r * 0.75, capY - r * 1.2);
+        ctx.quadraticCurveTo(-r * 1.0, capY - r * 0.35, -r * 1.75, capY + r * 0.1);
+        fill(ctx, L.hat, 1.2);
+        ctx.strokeStyle = K.gold;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.55, capY + r * 0.1);
+        ctx.quadraticCurveTo(0, capY + r * 0.45, r * 1.55, capY + r * 0.1);
+        ctx.stroke();
+        disc(ctx, 0, capY - r * 0.45, r * 0.22, PALETTE.white, 0);
+      }
       break;
     }
 
     // ── Spark: hourglass sage. Robe and star hat in the slot color, a long white beard, a staff topped with an
     // hourglass whose sand is the mana: it drains as he casts and glows when full.
     case 'spark': {
-      const L = LOOK.spark;
+      const L = K.spark;
       const dark = shade(A, 0.7);
       // Staff in the back hand, behind everything.
       const sh = back.hand;
@@ -347,7 +348,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
         ctx.stroke();
         const gx = sx, gy = top - 6, gw = 4.2, gh = 6;
         if (full || meter > 0.6) glow(ctx, gx, gy, 14, '#ffe680', full ? 1 : 0.5);
-        ctx.fillStyle = LOOK.gold;
+        ctx.fillStyle = K.gold;
         ctx.fillRect(gx - gw - 1, gy - gh - 1.6, gw * 2 + 2, 1.8);
         ctx.fillRect(gx - gw - 1, gy + gh - 0.2, gw * 2 + 2, 1.8);
         ctx.beginPath();
@@ -384,22 +385,22 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       }
       if (back.leg) { limb(ctx, back.leg, legW * 0.9, dark); shoe(ctx, back.leg, legW, PALETTE.ink); }
       if (front.leg) { limb(ctx, front.leg, legW * 0.9, dark); shoe(ctx, front.leg, legW, PALETTE.ink); }
-      if (back.arm) { limb(ctx, back.arm, armW * 1.15, dark); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, LOOK.skin); }
+      if (back.arm) { limb(ctx, back.arm, armW * 1.15, dark); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, K.skin); }
       // Robe down to the shins, flaring with the legs.
       const hem = hipY + sk.legLen * 0.72;
       const spread = Math.abs((front.leg?.[4] ?? 0) - (back.leg?.[4] ?? 0)) * 0.45;
       torso(ctx, sy - 1, hem, r * 0.75, r * 1.25 + spread, A);
-      ctx.fillStyle = LOOK.gold;
+      ctx.fillStyle = K.gold;
       ctx.fillRect(-r * 1.2 - spread, hem - 2.5, (r * 1.2 + spread) * 2, 1.6);
-      for (const dx of [-0.4, 0.1, 0.6]) star(ctx, r * dx, hipY + r * 0.5 + dx * 4, 1.8, LOOK.gold);
+      for (const dx of [-0.4, 0.1, 0.6]) star(ctx, r * dx, hipY + r * 0.5 + dx * 4, 1.8, K.gold);
       if (front.arm) {
         limb(ctx, front.arm, armW * 1.15, A);
         const hx = front.arm[4]!, hy2 = front.arm[5]!;
         glow(ctx, hx, hy2, armW * 2.4, A, 0.7);
-        disc(ctx, hx, hy2, armW * 0.6, LOOK.skin);
+        disc(ctx, hx, hy2, armW * 0.6, K.skin);
       }
       // Head, long beard, star hat.
-      disc(ctx, 0, hy, r, LOOK.skin, 1.8);
+      disc(ctx, 0, hy, r, K.skin, 1.8);
       ctx.beginPath();
       ctx.moveTo(-r * 0.6, hy + r * 0.3);
       ctx.quadraticCurveTo(-r * 0.3, hy + r * 2.7, r * 0.45, hy + r * 2.9);
@@ -422,15 +423,15 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       ctx.lineTo(r * 0.85, capY);
       ctx.closePath();
       fill(ctx, dark, 1.2);
-      star(ctx, -r * 0.2, capY - r * 0.9, 2.2, LOOK.gold);
-      star(ctx, r * 0.25, capY - r * 0.4, 1.6, LOOK.gold);
+      star(ctx, -r * 0.2, capY - r * 0.9, 2.2, K.gold);
+      star(ctx, r * 0.25, capY - r * 0.4, 1.6, K.gold);
       break;
     }
 
     // ── Titan: an original iron giant. A round riveted boiler body with a furnace that heats with payback, a dome
     // head with a slit visor, shoulder smokestacks. The slot color is the belly band and the visor.
     case 'titan': {
-      const L = LOOK.titan;
+      const L = K.titan;
       const tLeg = legW * 0.85, tArm = armW * 0.75;
       const heat = full ? 1 : meter;
       const bodyR = H * 0.3;
@@ -510,7 +511,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
     // ── Ninja: classic night indigo. Hood with an eye slit, headband, belt and tails in the slot color, a sword on
     // the back and a shuriken in hand; eyes glow gold when marks are full.
     case 'ninja': {
-      const L = LOOK.ninja;
+      const L = K.ninja;
       // Sword on the back.
       ctx.strokeStyle = PALETTE.ink;
       ctx.lineWidth = 3.2;
@@ -518,7 +519,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       ctx.strokeStyle = '#3a2418';
       ctx.lineWidth = 1.8;
       ctx.stroke();
-      ctx.fillStyle = LOOK.gold;
+      ctx.fillStyle = K.gold;
       ctx.fillRect(r * 0.2, sy - r * 0.95, 3, 2);
       if (back.leg) { limb(ctx, back.leg, legW, shade(L.gi, 0.85)); shoe(ctx, back.leg, legW * 0.9, PALETTE.ink); }
       if (back.arm) { limb(ctx, back.arm, armW, shade(L.gi, 0.85)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, L.gi); }
@@ -549,7 +550,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       }
       // Hood, eye slit, headband with tails.
       disc(ctx, 0, hy, r, L.gi, 1.8);
-      ctx.fillStyle = LOOK.skin;
+      ctx.fillStyle = K.skin;
       ctx.beginPath();
       ctx.roundRect(-r * 0.05, hy - r * 0.35, r * 1.0, r * 0.48, r * 0.22);
       ctx.fill();
@@ -567,16 +568,16 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       ctx.lineTo(-r * 0.9, hy - r * 0.4);
       ctx.closePath();
       ctx.fill();
-      disc(ctx, 0, hy - r * 0.6, 1.2, LOOK.gold, 0);
+      disc(ctx, 0, hy - r * 0.6, 1.2, K.gold, 0);
       break;
     }
 
     // ── Gunslinger: masked bandit. Poncho in the slot color, flat black hat, bandana over the face, a bandolier
     // whose bullets light up with the hot streak, and the revolver.
     case 'gunslinger': {
-      const L = LOOK.gunslinger;
+      const L = K.gunslinger;
       if (back.leg) { limb(ctx, back.leg, legW, shade(L.pants, 0.85)); shoe(ctx, back.leg, legW, PALETTE.ink); }
-      if (back.arm) { limb(ctx, back.arm, armW, shade(A, 0.75)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, LOOK.skin); }
+      if (back.arm) { limb(ctx, back.arm, armW, shade(A, 0.75)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, K.skin); }
       if (front.leg) { limb(ctx, front.leg, legW, L.pants); shoe(ctx, front.leg, legW, PALETTE.ink); }
       // Poncho: wide triangle from the neck, fringed.
       const pw = r * 1.75;
@@ -603,7 +604,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
         const x = -r * 0.45 + k * r * 1.55, y = sy + 1 + k * (pb - sy - 3);
         const on = i < lit;
         if (on && full) glow(ctx, x, y, 4, L.hot, 0.8);
-        ctx.fillStyle = on ? (full && i === 5 ? LOOK.gold : full ? L.hot : L.bullet) : '#5a5a5a';
+        ctx.fillStyle = on ? (full && i === 5 ? K.gold : full ? L.hot : L.bullet) : '#5a5a5a';
         ctx.fillRect(x - 0.8, y - 1.6, 1.6, 3.2);
       }
       if (front.arm) {
@@ -613,13 +614,13 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
         ctx.strokeStyle = PALETTE.ink;
         ctx.lineWidth = 4;
         ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.x + fx * 11, h.y + fy * 11); ctx.stroke();
-        ctx.strokeStyle = full ? LOOK.gold : '#8d939a';
+        ctx.strokeStyle = full ? K.gold : '#8d939a';
         ctx.lineWidth = 2;
         ctx.stroke();
-        disc(ctx, h.x, h.y, armW * 0.6, LOOK.skin);
+        disc(ctx, h.x, h.y, armW * 0.6, K.skin);
       }
       // Head: bandana up to the eyes, flat wide hat.
-      disc(ctx, 0, hy, r, LOOK.skin, 1.8);
+      disc(ctx, 0, hy, r, K.skin, 1.8);
       ctx.beginPath();
       ctx.moveTo(-r * 0.95, hy + r * 0.05);
       ctx.lineTo(r * 1.0, hy + r * 0.05);
@@ -653,9 +654,9 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
     // ── Chef: head chef. White jacket with a neckerchief and toque band in the slot color, a big mustache, the
     // frying pan; a full pantry sets the pan alight.
     case 'chef': {
-      const L = LOOK.chef;
+      const L = K.chef;
       if (back.leg) { limb(ctx, back.leg, legW, shade(L.pants, 0.85)); shoe(ctx, back.leg, legW, PALETTE.ink); }
-      if (back.arm) { limb(ctx, back.arm, armW, shade(L.jacket, 0.85)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, LOOK.skin); }
+      if (back.arm) { limb(ctx, back.arm, armW, shade(L.jacket, 0.85)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, K.skin); }
       torso(ctx, sy - 1, hipY + 3, r * 1.0, r * 0.95, L.jacket);
       for (const y of [0.25, 0.5, 0.75]) {
         const yy = sy + (hipY - sy) * y;
@@ -698,10 +699,10 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
         ctx.beginPath();
         ctx.ellipse(cx, cy, 8, 8, 0, 0, Math.PI * 2);
         fill(ctx, L.pan, 1.2);
-        disc(ctx, h.x, h.y, armW * 0.6, LOOK.skin);
+        disc(ctx, h.x, h.y, armW * 0.6, K.skin);
       }
       // Head: big mustache, tall toque.
-      disc(ctx, 0, hy, r, LOOK.skin, 1.8);
+      disc(ctx, 0, hy, r, K.skin, 1.8);
       eye(ctx, r * 0.45, hy - r * 0.15, Math.max(1, r * 0.15), pose);
       ctx.beginPath();
       ctx.moveTo(r * 0.45, hy + r * 0.25);
@@ -730,7 +731,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
     // ── Ghost: phantom gentleman. See-through, a coat in the slot color that trails off into a wisp (no legs),
     // top hat and monocle, a cane; at full haunt the monocle eye glows and an aura surrounds him.
     case 'ghost': {
-      const L = LOOK.ghost;
+      const L = K.ghost;
       const a0 = ctx.globalAlpha;
       if (full) glow(ctx, 0, (sy + hipY) / 2, H * 0.7, L.glow, 0.9);
       ctx.globalAlpha = a0 * 0.82;
@@ -739,7 +740,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
         ctx.strokeStyle = PALETTE.ink;
         ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.moveTo(ch.x, ch.y); ctx.lineTo(ch.x - 2, ch.y + H * 0.45); ctx.stroke();
-        disc(ctx, ch.x, ch.y - 1, 1.6, LOOK.gold, 0);
+        disc(ctx, ch.x, ch.y - 1, 1.6, K.gold, 0);
       }
       if (back.arm) { limb(ctx, back.arm, armW, shade(A, 0.65)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, L.skin); }
       // Coat body trailing into a wisp.
@@ -761,7 +762,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       if (front.arm) { limb(ctx, front.arm, armW, shade(A, 0.8)); disc(ctx, front.arm[4]!, front.arm[5]!, armW * 0.6, L.skin); }
       // Head: pale face, monocle, mustache, top hat.
       disc(ctx, 0, hy, r, L.skin, 1.8);
-      ctx.strokeStyle = LOOK.gold;
+      ctx.strokeStyle = K.gold;
       ctx.lineWidth = 1.1;
       ctx.beginPath(); ctx.arc(r * 0.5, hy - r * 0.1, r * 0.33, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(r * 0.5, hy + r * 0.23); ctx.quadraticCurveTo(r * 0.7, hy + r * 0.9, r * 0.3, hy + r * 1.3); ctx.stroke();
@@ -786,7 +787,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
     // ── Yo-yo Kid: skater kid. Hoodie in the slot color, backwards cap, jeans, skateboard on the back; a live
     // trick combo gives the yo-yo a rainbow trail.
     case 'yoyo': {
-      const L = LOOK.yoyo;
+      const L = K.yoyo;
       // Skateboard on the back.
       ctx.save();
       ctx.translate(-r * 0.95, (sy + hipY) / 2);
@@ -797,8 +798,8 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       disc(ctx, -2.6, -H * 0.24, 1.3, '#555', 0.6);
       disc(ctx, -2.6, H * 0.22, 1.3, '#555', 0.6);
       ctx.restore();
-      if (back.leg) { limb(ctx, back.leg, legW, shade(LOOK.denim, 0.85)); shoe(ctx, back.leg, legW, L.shoes); }
-      if (back.arm) { limb(ctx, back.arm, armW, shade(A, 0.75)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, LOOK.skin); }
+      if (back.leg) { limb(ctx, back.leg, legW, shade(K.denim, 0.85)); shoe(ctx, back.leg, legW, L.shoes); }
+      if (back.arm) { limb(ctx, back.arm, armW, shade(A, 0.75)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, K.skin); }
       torso(ctx, sy - 1, hipY + 3, r * 0.75, r * 0.85, A);
       ctx.beginPath();
       ctx.rect(-r * 0.4, hipY - r * 0.55, r * 0.95, r * 0.45);
@@ -806,7 +807,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       ctx.strokeStyle = '#fafafa';
       ctx.lineWidth = 0.8;
       ctx.beginPath(); ctx.moveTo(r * 0.1, sy); ctx.lineTo(r * 0.0, sy + r * 0.9); ctx.moveTo(r * 0.4, sy); ctx.lineTo(r * 0.5, sy + r * 0.9); ctx.stroke();
-      if (front.leg) { limb(ctx, front.leg, legW, LOOK.denim); shoe(ctx, front.leg, legW, L.shoes); }
+      if (front.leg) { limb(ctx, front.leg, legW, K.denim); shoe(ctx, front.leg, legW, L.shoes); }
       if (front.arm) {
         limb(ctx, front.arm, armW, A);
         const h = front.hand!;
@@ -833,10 +834,10 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
         ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 0.8;
         ctx.beginPath(); ctx.moveTo(yx - 4.5, yy); ctx.lineTo(yx + 4.5, yy); ctx.stroke();
         disc(ctx, yx, yy, 1.3, '#ffffff', 0.6);
-        disc(ctx, h.x, h.y, armW * 0.6, LOOK.skin);
+        disc(ctx, h.x, h.y, armW * 0.6, K.skin);
       }
       // Head: big grin when the combo's on, backwards cap.
-      disc(ctx, 0, hy, r, LOOK.skin, 1.8);
+      disc(ctx, 0, hy, r, K.skin, 1.8);
       eye(ctx, r * 0.45, hy - r * 0.05, Math.max(1, r * 0.17), pose);
       ctx.fillStyle = '#f0a0a0';
       ctx.globalAlpha = 0.7;
@@ -848,25 +849,40 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       ctx.arc(r * 0.45, hy + r * 0.3, r * (meter > 0.2 ? 0.32 : 0.22), 0.2, P - 0.6);
       ctx.stroke();
       const capY = hy - r * 0.2;
-      ctx.beginPath();
-      ctx.arc(0, capY, r * 1.0, P, 0);
-      ctx.closePath();
-      fill(ctx, L.cap, 1.2);
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.9, capY - r * 0.1);
-      ctx.quadraticCurveTo(-r * 1.9, capY - r * 0.05, -r * 2.0, capY + r * 0.25);
-      ctx.lineTo(-r * 0.9, capY + r * 0.15);
-      ctx.closePath();
-      fill(ctx, L.cap, 1.1);
+      if (L.helmet) {
+        // A skate helmet with vents and a chin strap (Helmet, Retro skins).
+        ctx.beginPath();
+        ctx.arc(0, capY + r * 0.05, r * 1.12, P * 1.02, P * 1.98);
+        ctx.closePath();
+        fill(ctx, L.cap, 1.3);
+        ctx.fillStyle = shade(L.cap, 0.6);
+        for (const dx of [-0.45, 0, 0.45]) {
+          ctx.beginPath(); ctx.ellipse(r * dx, capY - r * 0.6, r * 0.1, r * 0.22, dx * 0.6, 0, P * 2); ctx.fill();
+        }
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(-r * 0.2, capY + r * 0.05); ctx.lineTo(r * 0.1, hy + r * 0.85); ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, capY, r * 1.0, P, 0);
+        ctx.closePath();
+        fill(ctx, L.cap, 1.2);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.9, capY - r * 0.1);
+        ctx.quadraticCurveTo(-r * 1.9, capY - r * 0.05, -r * 2.0, capY + r * 0.25);
+        ctx.lineTo(-r * 0.9, capY + r * 0.15);
+        ctx.closePath();
+        fill(ctx, L.cap, 1.1);
+      }
       break;
     }
 
     // ── Bard: street busker. Flannel shirt in the slot color, beanie, jeans, acoustic guitar across the body;
     // notes rise as the groove builds and swirl at full groove.
     case 'bard': {
-      const L = LOOK.bard;
-      if (back.leg) { limb(ctx, back.leg, legW, shade(LOOK.denim, 0.85)); shoe(ctx, back.leg, legW, L.boots); }
-      if (back.arm) { limb(ctx, back.arm, armW, shade(A, 0.75)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, LOOK.skin); }
+      const L = K.bard;
+      if (back.leg) { limb(ctx, back.leg, legW, shade(K.denim, 0.85)); shoe(ctx, back.leg, legW, L.boots); }
+      if (back.arm) { limb(ctx, back.arm, armW, shade(A, 0.75)); disc(ctx, back.arm[4]!, back.arm[5]!, armW * 0.6, K.skin); }
       torso(ctx, sy - 1, hipY + 2, r * 0.9, r * 0.8, A);
       ctx.save();
       ctx.beginPath();
@@ -879,7 +895,7 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       for (let y = sy + r * 0.4; y < hipY; y += r * 0.55) { ctx.moveTo(-r, y); ctx.lineTo(r, y); }
       ctx.stroke();
       ctx.restore();
-      if (front.leg) { limb(ctx, front.leg, legW, LOOK.denim); shoe(ctx, front.leg, legW, L.boots); }
+      if (front.leg) { limb(ctx, front.leg, legW, K.denim); shoe(ctx, front.leg, legW, L.boots); }
       // Acoustic guitar across the body.
       ctx.save();
       ctx.translate(H * 0.05, hipY - H * 0.05);
@@ -902,9 +918,9 @@ export function drawDressed(ctx: CanvasRenderingContext2D, id: FighterId, pose: 
       ctx.fillStyle = '#3a2418';
       ctx.fillRect(21, -2.2, 4, 4.4);
       ctx.restore();
-      if (front.arm) { limb(ctx, front.arm, armW, A); disc(ctx, front.arm[4]!, front.arm[5]!, armW * 0.6, LOOK.skin); }
+      if (front.arm) { limb(ctx, front.arm, armW, A); disc(ctx, front.arm[4]!, front.arm[5]!, armW * 0.6, K.skin); }
       // Head: stubble, beanie with a pompom.
-      disc(ctx, 0, hy, r, LOOK.skin, 1.8);
+      disc(ctx, 0, hy, r, K.skin, 1.8);
       if (full) {
         ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1.1;
         ctx.beginPath(); ctx.arc(r * 0.45, hy - r * 0.05, r * 0.15, P, 0); ctx.stroke();

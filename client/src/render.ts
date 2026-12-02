@@ -6,7 +6,7 @@ import { INGREDIENTS, koFraction, signatureGauge } from '../../shared/fighter/si
 import { activeHitboxes, centerY, chargeFraction, fighterDef, isAlive, moveActive, type Fighter, type GameEvent, type Projectile, type World } from '../../shared/fighter/sim';
 import { SHIELD } from '../../shared/fighter/config';
 import type { Platform } from '../../shared/fighter/stages';
-import { ATTACK_COLORS, CAMERA, CITY_LOOKS, CPU_TAG, FALL, FEEL, HARBOR, PALETTE, SIGNATURE_LOOKS, fighterColor, type CityLook } from './config';
+import { ATTACK_COLORS, CAMERA, CITY_LOOKS, CPU_TAG, FALL, FEEL, HARBOR, PALETTE, SIGNATURE_LOOKS, fighterColor, fighterSkin, type CityLook } from './config';
 import { moveLook, type MoveLook } from './moveLooks';
 import { drawFighterFigure } from './figures';
 import { cheatOn } from './cheats';
@@ -2402,6 +2402,7 @@ export class Renderer {
     const meter = gauge && !(f.id === 'yoyo' && !gauge.text) ? gauge.value : 0;
     drawFighterFigure(ctx, f.id, {
       color,
+      skin: fighterSkin(f),
       rage: koFraction(f),
       meter,
       ready: gauge?.ready ?? false,
@@ -2836,7 +2837,7 @@ export class Renderer {
       ctx.translate(bx, by);
       const k = 0.6 * (28 / (def.halfW + 6));
       ctx.scale(k * f.facing, k);
-      drawFighterFigure(ctx, f.id, { color, phase: this.time, blink: 0, flash: 0, thrust: 1 });
+      drawFighterFigure(ctx, f.id, { color, skin: fighterSkin(f), phase: this.time, blink: 0, flash: 0, thrust: 1 });
       ctx.restore();
     }
   }

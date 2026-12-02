@@ -40,6 +40,8 @@ export interface MemberPick {
   team: number;
   /** Stages this player banned (ADR-0086); they count when the host turns on stage pick and ban. */
   bans: StageId[];
+  /** Alternate skin of their fighter (ADR-0092, shared/skins.ts); 0 = its default look. */
+  skin: number;
 }
 
 /** Team battles (ADR-0081): up to four teams, one color each. */
@@ -129,6 +131,8 @@ export interface MatchFighter {
   /** A member's personal tag and color (ADR-0083); CPUs have none. */
   tag?: string;
   color?: number;
+  /** Alternate skin (ADR-0092); missing = the default look. */
+  skin?: number;
 }
 
 export interface MatchStart {

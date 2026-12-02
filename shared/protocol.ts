@@ -8,6 +8,7 @@ import type { StageId } from './fighter/stages.js';
 import { isBotLevel, isFighterId, isInputBits, isStagePick, isTeam, parseBans, type MatchStart, type RoomSettings } from './online.js';
 import { MATCH } from './fighter/config.js';
 import { parseProfile, type Profile } from './profile.js';
+import { validSkin } from './skins.js';
 
 export type ClientMessage =
   /** `profile`: your tag and color (ADR-0083), shown to the room. */
@@ -16,7 +17,7 @@ export type ClientMessage =
   | { t: 'leave' }
   | { t: 'relay'; data: unknown }
   /** Your fighter, Ready, team (ADR-0081) and stage bans (ADR-0086) in the lobby. */
-  | { t: 'pick'; fighter: FighterId; ready: boolean; team?: number; bans?: StageId[] }
+  | { t: 'pick'; fighter: FighterId; ready: boolean; team?: number; bans?: StageId[]; skin?: number }
   /** Host only: stage, stocks, CPUs, mode and stage pick and ban. */
   | { t: 'settings'; settings: RoomSettings }
   /** Host only: start the fight (everyone ready). */
@@ -34,6 +35,8 @@ export interface RoomMember {
   /** Their personal tag and color (ADR-0083). */
   tag: string;
   color: number;
+  /** Their fighter's alternate skin (ADR-0092). */
+  skin: number;
 }
 
 export type ServerMessage =
@@ -108,6 +111,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const pick: ClientMessage = { t: 'pick', fighter: msg.fighter, ready: msg.ready };
       if (isTeam(msg.team)) pick.team = msg.team;
       if ('bans' in msg) pick.bans = parseBans(msg.bans);
+      if ('skin' in msg) pick.skin = validSkin(msg.fighter, msg.skin);
       return pick;
     }
     case 'settings': {

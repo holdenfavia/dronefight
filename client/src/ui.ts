@@ -9,7 +9,8 @@ import { INGREDIENTS, signatureGauge, type SignatureGauge } from '../../shared/f
 import { activeCheats, cheatRules, CHEATS, enterCode, onCheatsChange, randomFighters, rosterIds, seasonsNow, stageIds } from './cheats';
 import { seasonOfFighter, seasonOfStage, type SeasonDef } from '../../shared/seasons';
 import { STAGES, type StageId } from '../../shared/fighter/stages';
-import { MENU, SLOT_COLORS, TEAM_COLORS, TEAM_NAMES, fighterColor } from './config';
+import { MENU, SLOT_COLORS, TEAM_COLORS, TEAM_NAMES, fighterColor, fighterSkin } from './config';
+import { skinCount, skinName, validSkin } from '../../shared/skins';
 import { PROFILE_COLOR_NAMES, PROFILE_COLORS, TAG_MAX, cleanTag, resolveColors } from '../../shared/profile';
 import { profile, setProfile } from './profile';
 import { isStagePick, isTeam, sideCount, startingTeam, TEAM_COUNT, type RoomSettings, type StagePick } from '../../shared/online';
@@ -30,6 +31,8 @@ export interface SlotSetup {
   random?: boolean;
   /** Team in a team battle (ADR-0081). */
   team: number;
+  /** Alternate skin of the picked fighter (ADR-0092); 0 or missing = its default look. */
+  skin?: number;
 }
 
 export interface MatchSetup {
@@ -86,6 +89,7 @@ export function loadSetup(): MatchSetup {
     for (const slot of s.slots) {
       if (!ALL_FIGHTER_IDS.includes(slot.fighter) || !['p1', 'bot', 'off'].includes(slot.kind) || ![1, 2, 3].includes(slot.level)) return d;
       slot.random = slot.random === true;
+      slot.skin = validSkin(slot.fighter, slot.skin);
     }
     // Setups saved before team battles (ADR-0081): two teams, alternating.
     s.slots.forEach((slot, i) => { if (!isTeam(slot.team)) slot.team = i % 2; });
@@ -158,7 +162,7 @@ function nextKind(slot: SlotSetup): void {
   if (kind === 'bot') slot.level = level;
 }
 
-function previewCanvas(id: FighterId, color: string, size = 120): HTMLCanvasElement {
+function previewCanvas(id: FighterId, color: string, size = 120, skin = 0): HTMLCanvasElement {
   const c = el('canvas', 'preview');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   c.width = size * 1.6 * dpr;
@@ -174,7 +178,7 @@ function previewCanvas(id: FighterId, color: string, size = 120): HTMLCanvasElem
     ctx.clearRect(0, 0, c.width, c.height);
     const k = (id === 'titan' ? 1.7 : 2.4) * dpr * (size / 120);
     ctx.setTransform(k, 0, 0, k, c.width / 2, c.height / 2 + Math.sin(t / 20) * 3 * dpr);
-    drawFighterFigure(ctx, id, { color, phase: t * 1.2, blink: t % 200 < 6 ? 1 : 0, flash: 0, thrust: 0.8 });
+    drawFighterFigure(ctx, id, { color, skin, phase: t * 1.2, blink: t % 200 < 6 ? 1 : 0, flash: 0, thrust: 0.8 });
     requestAnimationFrame(draw);
   };
   requestAnimationFrame(draw);
@@ -431,6 +435,10 @@ export class Ui {
       const dy = down ? 1 : up ? -1 : 0;
       if (dx || dy) {
         this.moveCursor(dx, dy);
+        return true;
+      }
+      if (code === 'KeyQ') {
+        this.nextSkin(this.editSlot);
         return true;
       }
       return false;
@@ -797,11 +805,16 @@ export class Ui {
       if (slot.kind !== 'off') {
         const def = FIGHTERS[slot.fighter];
         card.append(
-          slot.random ? randomArt('panel-art') : previewCanvas(slot.fighter, color),
+          slot.random ? randomArt('panel-art') : previewCanvas(slot.fighter, color, 120, slot.skin ?? 0),
           el('div', 'fighter-name', slot.random ? 'Random' : def.name),
           ...seasonLine(slot.random ? null : slot.fighter),
+          ...(slot.random ? [] : this.skinPicker(slot.fighter, slot.skin ?? 0, (skin) => {
+            slot.skin = skin;
+            this.editSlot = i;
+            this.commit();
+          })),
           el('div', 'blurb', slot.random ? 'Picked when the fight starts' : def.blurb),
-          el('div', 'hint', slot.kind === 'p1' ? 'WASD or arrows to pick' : i === this.editSlot ? 'Click a fighter above' : 'Click to pick its fighter'),
+          el('div', 'hint', slot.kind === 'p1' ? 'WASD or arrows to pick · Q for a skin' : i === this.editSlot ? 'Click a fighter above' : 'Click to pick its fighter'),
         );
         card.onclick = (e) => {
           if (e.target === kind || this.editSlot === i) return;
@@ -915,7 +928,10 @@ export class Ui {
     const slot = this.setup.slots[slotIndex];
     if (!slot || slot.kind === 'off') return;
     slot.random = tile === 'random';
-    if (tile !== 'random') slot.fighter = tile;
+    if (tile !== 'random' && tile !== slot.fighter) {
+      slot.fighter = tile;
+      slot.skin = 0;
+    }
     this.commit();
   }
 
@@ -942,6 +958,38 @@ export class Ui {
     return getComputedStyle(grid).gridTemplateColumns.split(' ').length || MENU.rosterColumns;
   }
 
+  /** The next alternate skin (ADR-0092) for a slot's fighter, back to the default after the last. */
+  private nextSkin(slotIndex: number): void {
+    const slot = this.setup.slots[slotIndex];
+    if (!slot || slot.kind === 'off' || slot.random || skinCount(slot.fighter) < 2) return;
+    this.handlers.onClick();
+    slot.skin = (validSkin(slot.fighter, slot.skin) + 1) % skinCount(slot.fighter);
+    this.commit();
+  }
+
+  /**
+   * The skin row on a player panel (ADR-0092): ‹ name › to step through a fighter's skins, or just the name when
+   * `set` is null (someone else's pick online). Nothing for a fighter with only its default look.
+   */
+  private skinPicker(id: FighterId, skin: number, set: ((skin: number) => void) | null): HTMLElement[] {
+    const n = skinCount(id);
+    if (n < 2) return [];
+    const row = el('div', 'skin-row');
+    const label = el('span', 'skin-name', `${skinName(id, skin)} · ${skin + 1}/${n}`);
+    if (!set) {
+      row.appendChild(label);
+      return [row];
+    }
+    const step = (d: number) => {
+      const b = this.button('skin-step', d < 0 ? '‹' : '›', () => set((skin + d + n) % n));
+      b.title = d < 0 ? 'Previous skin' : 'Next skin (Q)';
+      b.addEventListener('click', (e) => e.stopPropagation());
+      return b;
+    };
+    row.append(step(-1), label, step(1));
+    return [row];
+  }
+
   /** Change the player's own fighter with A / D (kept for the results screen flow). */
   cycleFighter(slotIndex: number, dir: number): void {
     const slot = this.setup.slots[slotIndex]!;
@@ -950,6 +998,7 @@ export class Ui {
     const i = roster.indexOf(slot.fighter);
     slot.random = false;
     slot.fighter = roster[(i + dir + roster.length) % roster.length]!;
+    slot.skin = 0;
     this.commit();
   }
 
@@ -1175,7 +1224,7 @@ export class Ui {
       return m.id === room.you ? net.me : m;
     };
     const asSlot = (i: number): SlotSetup | null => {
-      if (i < members.length) return { kind: 'p1', fighter: pickOf(i).fighter, level: 2, team: pickOf(i).team };
+      if (i < members.length) return { kind: 'p1', fighter: pickOf(i).fighter, level: 2, team: pickOf(i).team, skin: pickOf(i).skin };
       const level = settings.cpus[i - members.length];
       return level ? { kind: 'bot', fighter: 'brawler', level, random: true, team: 0 } : null;
     };
@@ -1190,7 +1239,12 @@ export class Ui {
     };
     page.appendChild(this.rosterGrid(
       asSlot,
-      (tile) => net.setPick({ fighter: tile === 'random' ? pickOne(randomFighters()) : tile, ready: false }),
+      (tile) => {
+        const fighter = tile === 'random' ? pickOne(randomFighters()) : tile;
+        // A new fighter starts in its default look; Random draws a skin too (ADR-0092).
+        const skin = tile === 'random' ? Math.floor(Math.random() * skinCount(fighter)) : fighter === net.me.fighter ? net.me.skin : 0;
+        net.setPick({ fighter, skin, ready: false });
+      },
       members.findIndex((m) => m.id === room.you),
       (i) => (i < members.length ? memberTag(i) : `CPU ${settings.cpus[i - members.length] ?? ''}`),
       colorAt,
@@ -1215,7 +1269,14 @@ export class Ui {
         card.appendChild(el('div', 'kind', `${who}${m.id === host ? ' · Host' : ''}`));
         // You pick your own team; nobody else can move you (ADR-0081).
         if (teamOn) card.appendChild(this.teamButton(p.team, m.id === room.you && !room.playing ? () => net.setPick({ team: (p.team + 1) % TEAM_COUNT, ready: false }) : null));
-        card.append(previewCanvas(p.fighter, color), el('div', 'fighter-name', FIGHTERS[p.fighter].name), ...seasonLine(p.fighter));
+        const skin = validSkin(p.fighter, p.skin);
+        card.append(
+          previewCanvas(p.fighter, color, 120, skin),
+          el('div', 'fighter-name', FIGHTERS[p.fighter].name),
+          ...seasonLine(p.fighter),
+          // Your own skin (ADR-0092); everyone sees it.
+          ...this.skinPicker(p.fighter, skin, m.id === room.you && !room.playing ? (s) => net.setPick({ skin: s, ready: false }) : null),
+        );
         card.appendChild(el('div', `ready-tag ${p.ready ? 'on' : ''}`, p.ready ? 'Ready' : 'Picking…'));
       } else if (cpu) {
         card.classList.add('cpu');
@@ -1370,9 +1431,9 @@ export class Ui {
     panel.appendChild(title);
     if (team >= 0) {
       const row = el('div', 'team-winners');
-      for (const f of world.fighters) if (f.team === team) row.appendChild(previewCanvas(f.id, fighterColor(f), 100));
+      for (const f of world.fighters) if (f.team === team) row.appendChild(previewCanvas(f.id, fighterColor(f), 100, fighterSkin(f)));
       panel.appendChild(row);
-    } else if (winner) panel.appendChild(previewCanvas(winner.id, fighterColor(winner), 140));
+    } else if (winner) panel.appendChild(previewCanvas(winner.id, fighterColor(winner), 140, fighterSkin(winner)));
     const table = el('table', 'stats');
     const head = el('tr');
     for (const h of ['', 'KOs', 'Falls', 'Damage dealt']) head.appendChild(el('th', '', h));
@@ -1410,7 +1471,7 @@ export class Ui {
     for (const f of world.fighters) {
       const card = el('div', `card ${cpu[f.slot] ? 'cpu' : ''}`);
       card.style.setProperty('--slot', fighterColor(f));
-      const icon = previewCanvas(f.id, fighterColor(f), 44);
+      const icon = previewCanvas(f.id, fighterColor(f), 44, fighterSkin(f));
       const percent = el('div', 'percent', '0%');
       const stocks = el('div', 'stocks');
       const sig = el('div', 'sig');
