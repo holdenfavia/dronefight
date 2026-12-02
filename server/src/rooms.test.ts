@@ -33,8 +33,8 @@ describe('rooms', () => {
     expect(room.you).toBe(1);
     expect(room.host).toBe(0);
     expect(room.members).toEqual([
-      { id: 0, fighter: 'ninja', ready: true, team: 0, bans: [], tag: '', color: -1 },
-      { id: 1, fighter: 'titan', ready: true, team: 1, bans: [], tag: '', color: -1 },
+      { id: 0, fighter: 'ninja', ready: true, team: 0, bans: [], tag: '', color: -1, skin: 0 },
+      { id: 1, fighter: 'titan', ready: true, team: 1, bans: [], tag: '', color: -1, skin: 0 },
     ]);
     rooms.leave(a);
     rooms.leave(b);

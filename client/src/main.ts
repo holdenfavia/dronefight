@@ -11,7 +11,8 @@ import { Sfx } from './audio';
 import { Keyboard } from './input';
 import { cheatOn, cheatRules, onCheatsChange, randomFighters, stageIds, TripleTap } from './cheats';
 import { stageBans } from './stageBans';
-import { CHEAT_LOOKS, ONLINE, setFightColors } from './config';
+import { CHEAT_LOOKS, ONLINE, setFightColors, setFightSkins } from './config';
+import { skinCount, validSkin } from '../../shared/skins';
 import { resolveColors } from '../../shared/profile';
 import { Renderer, type Prev } from './render';
 import { NetClient } from './net';
@@ -126,7 +127,12 @@ function startMatch(setup: MatchSetup): void {
   // Random picks are drawn here, on the client, so the sim stays deterministic (Hard rule 2).
   const active = setup.slots
     .filter((s) => s.kind !== 'off')
-    .map((s) => ({ ...s, fighter: s.random ? pickRandom(randomFighters()) : s.fighter }));
+    .map((s) => {
+      const fighter = s.random ? pickRandom(randomFighters()) : s.fighter;
+      // Random draws a skin too (ADR-0092).
+      const skin = s.random ? Math.floor(Math.random() * skinCount(fighter)) : validSkin(fighter, s.skin);
+      return { ...s, fighter, skin };
+    });
   const seed = (Math.random() * 1e9) | 0;
   // Team battles (ADR-0081): each fighter brings its team; friendly fire is a rule of the fight.
   const rules = { ...cheatRules(), friendlyFire: setup.teams && setup.friendlyFire };
@@ -137,6 +143,7 @@ function startMatch(setup: MatchSetup): void {
   human = active.map((s) => s.kind === 'p1');
   // Your own tag and color (ADR-0083); CPUs keep theirs.
   setFightColors(setupColors(setup.slots).filter((_c, i) => setup.slots[i]!.kind !== 'off'));
+  setFightSkins(active.map((s) => s.skin));
   names = active.map((s) => `${slotTag(s)} ${FIGHTERS[s.fighter].name}`);
   tags = active.map((s) => ({ text: slotTag(s), cpu: s.kind === 'bot' }));
   renderer.setTags(tags);
@@ -173,6 +180,7 @@ function startOnline(start: MatchStart, you: number): void {
   playedEvents = new Map();
   // Each player's own tag and color (ADR-0083), the same on every screen in the room.
   setFightColors(resolveColors(start.fighters.map((f) => (f.member >= 0 ? f.color ?? -1 : -1))));
+  setFightSkins(start.fighters.map((f) => validSkin(f.fighter, f.skin)));
   const tagOf = (f: MatchStart['fighters'][number], i: number) => (f.member < 0 ? `CPU ${f.level}` : f.tag || (i === you ? 'YOU' : `P${i + 1}`));
   tags = start.fighters.map((f, i) => ({ text: tagOf(f, i), cpu: f.member < 0 }));
   names = start.fighters.map((f, i) => `${f.member < 0 ? `CPU ${f.level}` : f.tag || `P${i + 1}`} ${FIGHTERS[f.fighter].name}${i === you ? ' (you)' : ''}`);
@@ -349,6 +357,7 @@ function toMenu(screen: 'select' | 'main' | 'online' | 'stages' = 'main'): void 
   ui.hideHud();
   world = attractWorld();
   setFightColors();
+  setFightSkins();
   attractBots = world.fighters.map((f) => createBot(f.slot, 2, 3));
   prev = world.fighters.map((f) => ({ x: f.x, y: f.y }));
   renderer.reset(world);

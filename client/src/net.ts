@@ -59,7 +59,7 @@ export class NetClient {
   private pending: ClientMessage[] = [];
 
   constructor(fighter: FighterId) {
-    this.me = { fighter, ready: false, team: 0, bans: stageBans() };
+    this.me = { fighter, ready: false, team: 0, bans: stageBans(), skin: 0 };
   }
 
   get isHost(): boolean {
@@ -121,7 +121,7 @@ export class NetClient {
   }
 
   private sharePick(): void {
-    if (this.room) this.send({ t: 'pick', fighter: this.me.fighter, ready: this.me.ready, team: this.me.team, bans: this.me.bans });
+    if (this.room) this.send({ t: 'pick', fighter: this.me.fighter, ready: this.me.ready, team: this.me.team, bans: this.me.bans, skin: this.me.skin });
   }
 
   private send(msg: ClientMessage): void {
@@ -187,7 +187,7 @@ export class NetClient {
         if (joined) {
           // The server hands each newcomer a fighter nobody else has, and a team (ADR-0081).
           const mine = msg.members.find((m) => m.id === msg.you);
-          this.me = { fighter: mine?.fighter ?? this.me.fighter, ready: false, team: mine?.team ?? 0, bans: stageBans() };
+          this.me = { fighter: mine?.fighter ?? this.me.fighter, ready: false, team: mine?.team ?? 0, bans: stageBans(), skin: mine?.skin ?? 0 };
           // Share your saved stage bans with the room (ADR-0086).
           if (this.me.bans.length) this.sharePick();
         }

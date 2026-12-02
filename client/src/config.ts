@@ -17,6 +17,19 @@ export function setFightColors(colors: readonly string[] = SLOT_COLORS): void {
   fightColors = colors;
 }
 
+/** Each fighter's alternate skin by slot for the fight on screen (ADR-0092); missing = the default look. */
+let fightSkins: readonly number[] = [];
+
+/** Set the skins by slot (shared/skins.ts); no argument = everyone in their default look. */
+export function setFightSkins(skins: readonly number[] = []): void {
+  fightSkins = skins;
+}
+
+/** A fighter's skin in the fight on screen. */
+export function fighterSkin(f: { slot: number }): number {
+  return fightSkins[f.slot] ?? 0;
+}
+
 /** A fighter's color: its team's in a team battle, otherwise its slot's or its player's own. */
 export function fighterColor(f: { slot: number; team: number }): string {
   return (f.team >= 0 ? TEAM_COLORS[f.team] : fightColors[f.slot] ?? SLOT_COLORS[f.slot]) ?? '#fff';

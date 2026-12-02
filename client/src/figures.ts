@@ -35,6 +35,8 @@ export interface FigurePose {
   ready?: boolean;
   /** Chief's Three Sisters as grown so far (SISTERS bits), shown on his belt. */
   sisters?: number;
+  /** Alternate skin (ADR-0092, shared/skins.ts); 0 or missing = the default look. */
+  skin?: number;
 }
 
 /**
