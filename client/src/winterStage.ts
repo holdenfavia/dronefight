@@ -10,7 +10,7 @@ import type { Layer, View } from './stageDetail';
 
 const P = Math.PI;
 
-function tint(v: View, color: string, purple: string): string {
+export function tint(v: View, color: string, purple: string): string {
   return v.purple ? purple : color;
 }
 
@@ -120,7 +120,7 @@ export function drawWinterBackdrop(v: View, layer: (parallax: number, zoomK: num
   hills(layer(0.4, 0.75, 0.9), tint(v, WINTER.hillNear, '#c9b0f0'), 10, 8, 0.01, 4);
 }
 
-function pine(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, green: string, snow: string): void {
+export function pine(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, green: string, snow: string): void {
   for (let k = 0; k < 3; k++) {
     const top = y - h * (0.45 + k * 0.28);
     const half = h * (0.32 - k * 0.07);
@@ -143,13 +143,13 @@ function pine(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, gr
   ctx.fillRect(x - h * 0.04, y - h * 0.38, h * 0.08, h * 0.38);
 }
 
-function rect(v: View, x1: number, y1: number, x2: number, y2: number, color: string): void {
+export function rect(v: View, x1: number, y1: number, x2: number, y2: number, color: string): void {
   v.ctx.fillStyle = color;
   v.ctx.fillRect(v.sx(x1), v.sy(Math.max(y1, y2)), (x2 - x1) * v.s, Math.abs(y2 - y1) * v.s);
 }
 
 /** A lumpy cap of snow along the top of a surface. */
-function snowCap(v: View, x1: number, x2: number, y: number, thick: number): void {
+export function snowCap(v: View, x1: number, x2: number, y: number, thick: number): void {
   const ctx = v.ctx;
   ctx.fillStyle = tint(v, WINTER.snow, '#e8dcff');
   ctx.beginPath();

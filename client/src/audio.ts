@@ -1,11 +1,15 @@
 // All sound is synthesized in the browser (ADR-0010): no audio files.
 
 import { AUDIO } from './config';
+import { HolidayMusic } from './holidayMusic';
 
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private holiday: HolidayMusic | null = null;
+  /** Music wanted before audio was unlocked (a fight can start before the first key press reaches us). */
+  private wantMusic = false;
   muted = false;
 
   /** Browsers only allow audio after a key press or click. */
@@ -23,6 +27,16 @@ export class Sfx {
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    this.holiday = new HolidayMusic(ctx, this.master, this.noise);
+    if (this.wantMusic) this.holiday.start();
+  }
+
+  /** Holiday music on the Christmas stages (ADR-0093); false stops it. */
+  music(on: boolean): void {
+    this.wantMusic = on;
+    if (!this.holiday) return;
+    if (on) this.holiday.start();
+    else this.holiday.stop();
   }
 
   setMuted(muted: boolean): void {
@@ -105,6 +119,11 @@ export class Sfx {
     if (look === 'bullet') { this.burst(0.12, 0.5, 2400, 0.8, pan); this.tone('square', 900, 120, 0.1, 0.18, pan); return; }
     if (look === 'note') { this.tone('triangle', 660, 660, 0.18, 0.2, pan); this.tone('triangle', 990, 990, 0.14, 0.12, pan); return; }
     if (look === 'wisp') { this.tone('sine', 520, 260, 0.4, 0.15, pan); return; }
+    // Christmas (ADR-0093): snow whooshes, presents and toys jingle, the red nose rings.
+    if (look === 'snowball' || look === 'avalanche' || look === 'ice') { this.burst(0.18, 0.3, 1100, 0.6, pan); return; }
+    if (look === 'gift' || look === 'toyball' || look === 'top' || look === 'train') { this.jingle(pan, 0.5); return; }
+    if (look === 'nosebeam') { this.tone('sine', 1200, 2400, 0.3, 0.16, pan); this.tone('sine', 2400, 3600, 0.2, 0.06, pan); return; }
+    if (look === 'gumdrop' || look === 'bouncyball') { this.tone('sine', 320, 760, 0.12, 0.18, pan); return; }
     if (kind === 'shot') this.tone('square', 1400, 400, 0.08, 0.12, pan);
     else if (kind === 'gust') this.burst(0.35, 0.3, 700, 0.4, pan);
     else this.tone('sine', 300, 180, 0.15, 0.2, pan);
@@ -127,6 +146,57 @@ export class Sfx {
     else if (kind === 'slow') this.tone('sine', 440, 220, 0.5, 0.15, pan);
     else if (kind === 'haste') { this.tone('triangle', 660, 660, 0.08, 0.15, pan); this.tone('triangle', 880, 880, 0.16, 0.12, pan); }
     else this.burst(0.05, 0.3, 3000, 1, pan);
+  }
+
+  /** Snow bursting: a soft crunch, no boom. */
+  snowBurst(pan: number): void {
+    this.burst(0.3, 0.45, 900, 0.5, pan);
+    this.burst(0.15, 0.2, 4000, 1, pan);
+  }
+
+  /** Sleigh bells and a rising bell: a Christmas fighter's meter is full (ADR-0093), or a present opens. */
+  jingle(pan: number, vol = 1): void {
+    for (let i = 0; i < 5; i++) this.burstAt(i * 0.045, 0.07, 0.35 * vol, 7500, 3, pan);
+    if (vol < 1) return;
+    [76, 79, 84].forEach((m, i) => this.toneAt(i * 0.09, 'sine', 440 * Math.pow(2, (m - 69) / 12), 0.45, 0.14, pan));
+  }
+
+  private toneAt(delay: number, type: OscillatorType, f: number, dur: number, vol: number, pan: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.value = f;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    osc.connect(g).connect(p).connect(this.master);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  private burstAt(delay: number, dur: number, vol: number, freq: number, q: number, pan: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.noise) return;
+    const t = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = freq;
+    filter.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    src.connect(filter).connect(g).connect(p).connect(this.master);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + dur + 0.02);
   }
 
   explode(pan: number): void {

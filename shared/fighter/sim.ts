@@ -74,6 +74,8 @@ export interface Fighter {
   ly: number;
   facing: 1 | -1;
   grounded: boolean;
+  /** Standing on an icy floor (ADR-0093): sliding friction and slow acceleration. */
+  onIce: boolean;
   action: Action;
   /** Frames into the current action. */
   frame: number;
@@ -295,6 +297,7 @@ export function createWorld(stageId: StageId, setups: FighterSetup[], stocks: nu
       vx: 0, vy: 0, lx: 0, ly: 0,
       facing: spawn.x <= 0 ? 1 : -1,
       grounded: true,
+      onIce: !!stage.platforms.find((p) => p.y === spawn.y && spawn.x > p.x1 && spawn.x < p.x2)?.ice,
       action: 'idle',
       frame: 0,
       duration: 0,
@@ -1261,11 +1264,11 @@ function walk(f: Fighter, def: FighterDef, dir: number): void {
   if (dir === 0) { friction(f); return; }
   f.facing = dir > 0 ? 1 : -1;
   const target = dir * def.walkSpeed * speedMult(f);
-  f.vx = approach(f.vx, target, MOVEMENT.groundAccel * DT);
+  f.vx = approach(f.vx, target, MOVEMENT.groundAccel * (f.onIce ? MOVEMENT.iceAccel : 1) * DT);
 }
 
 function friction(f: Fighter): void {
-  if (f.grounded) f.vx = approach(f.vx, 0, MOVEMENT.friction * DT);
+  if (f.grounded) f.vx = approach(f.vx, 0, MOVEMENT.friction * (f.onIce ? MOVEMENT.iceFriction : 1) * DT);
 }
 
 function airDrift(f: Fighter, def: FighterDef, dir: number, control: number): void {
@@ -1354,6 +1357,7 @@ function integrate(world: World, f: Fighter, input: Input): void {
     } else {
       f.y = p.y;
       f.vy = 0;
+      f.onIce = !!p.ice;
       if (f.ly > 0) { f.grounded = false; }
       else { f.ly = 0; return; }
     }
@@ -1385,6 +1389,7 @@ function integrate(world: World, f: Fighter, input: Input): void {
 }
 
 function land(world: World, f: Fighter, p: Platform, vy: number, input: Input): void {
+  f.onIce = !!p.ice;
   const launched = f.action === 'hitstun' || (f.action === 'air' && f.tumbling);
   // Tech: shield pressed just before the floor. Roll with a direction held.
   if (launched && f.tumbling && world.frame - f.techPress <= TECH.window) {

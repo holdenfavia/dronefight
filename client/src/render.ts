@@ -13,6 +13,7 @@ import { cheatOn } from './cheats';
 import { isPurpleSkyTime } from './purpleSky';
 import * as detail from './stageDetail';
 import * as winter from './winterStage';
+import * as pond from './pondStage';
 import { FOCAL, blend, box3, contactShadow, cylinder, frontRect, glow, haze, project, rgbOf, sphere, tone, toHex, type BoxStyle, type Eye } from './shade';
 
 interface Particle {
@@ -631,7 +632,7 @@ export class Renderer {
     }
     this.drawParticles(true);
     if (this.fall) this.drawFallingLeaves();
-    if (this.stageId === 'village') winter.drawSnowfall(this.view());
+    if (this.stageId === 'village' || this.stageId === 'pond') winter.drawSnowfall(this.view());
     this.drawKoBeams();
     for (const p of this.popups) {
       ctx.globalAlpha = Math.min(1, p.life / 12);
@@ -649,6 +650,7 @@ export class Renderer {
   private drawSky(): void {
     const ctx = this.ctx;
     if (this.stageId === 'village') { winter.drawWinterSky(this.view(), this.cam.y); return; }
+    if (this.stageId === 'pond') { pond.drawPondSky(this.view()); return; }
     const fall = this.fall && !this.purple;
     const L = this.fall || this.purple ? CITY_LOOKS.rooftop : this.look;
     // The sun drifts a hair with the camera; the cache is a little bigger than the screen so it can slide.
@@ -754,6 +756,7 @@ export class Renderer {
     };
     if (this.fall) { this.drawCountryside(layer); return; }
     if (this.stageId === 'village') { winter.drawWinterBackdrop(this.view(), layer); return; }
+    if (this.stageId === 'pond') { pond.drawPondBackdrop(this.view(), layer); return; }
     const look = this.look;
     const horizonRgb = rgbOf(this.purple ? PALETTE.purpleHorizon : look.skyHorizon);
     const light = this.light();
@@ -1130,6 +1133,7 @@ export class Renderer {
     const id = world.stage.id;
     const main = world.stage.platforms[0]!;
     if (id === 'village') { winter.drawWinterStage(this.view(), world.stage); return; }
+    if (id === 'pond') { pond.drawPondStage(this.view(), world.stage); return; }
     // What holds the main platform up.
     if (id === 'rooftop') {
       // The building under the roof, all the way down, with recessed windows.
@@ -1205,6 +1209,7 @@ export class Renderer {
   private drawSkyBirds(): void {
     const v = this.view();
     if (this.stageId === 'village') return;
+    if (this.stageId === 'pond') { detail.drawBirds(v, 4, 'rgba(40,50,70,0.6)', 0.6, 0.22, 5); return; }
     if (this.fall) detail.drawBirds(v, 5, '#3a2614', 0.7, 0.18, 3);
     else if (this.stageId === 'cranes') detail.drawBirds(v, 6, 'rgba(255,255,255,0.8)', 0.5, 0.22, 1);
     else if (this.stageId === 'helipad') detail.drawBirds(v, 4, 'rgba(30,24,40,0.7)', 0.6, 0.3, 2);

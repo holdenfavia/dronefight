@@ -41,6 +41,8 @@ const SMASHES: ReadonlySet<MoveId> = new Set<MoveId>(['fsmash', 'usmash', 'dsmas
 /** Moves that don't count for the Bard's beat (grabbing, holding, getting up). */
 /** Chief: moves that grow squash (specials; throws count too). */
 const SPECIALS: ReadonlySet<MoveId> = new Set<MoveId>(['nspecial', 'sspecial', 'uspecial', 'dspecial', 'weirhit']);
+/** Santa: the moves that deliver a Lump of Coal (smashes and specials). */
+const COAL_MOVES: ReadonlySet<MoveId> = new Set<MoveId>(['fsmash', 'usmash', 'dsmash', 'nspecial', 'sspecial', 'uspecial', 'dspecial', 'dspecialAir', 'chimneyland']);
 const OFF_BEAT_FREE: ReadonlySet<MoveId> = new Set<MoveId>(['grab', 'pummel', 'fthrow', 'bthrow', 'uthrow', 'dthrow', 'getupattack', 'counterhit']);
 
 function emit(world: World, e: GameEvent): void {
@@ -414,8 +416,8 @@ export function strikeMods(world: World, a: Fighter, t: Fighter, opts: Signature
       break;
     }
     case 'santa':
-      // A Lump of Coal for a fighter on the Naughty List; it takes them off the list.
-      if ((t.tags[a.slot] ?? 0) > 0 && !opts.isThrow) {
+      // A Lump of Coal for a fighter on the Naughty List, on a smash or a special; it takes them off the list.
+      if ((t.tags[a.slot] ?? 0) > 0 && !opts.isThrow && opts.move && COAL_MOVES.has(opts.move)) {
         dmg *= SIGNATURE.naughty.coalDmg;
         kb *= SIGNATURE.naughty.coalKb;
         t.tags[a.slot] = 0;

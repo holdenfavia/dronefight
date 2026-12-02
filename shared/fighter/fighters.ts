@@ -1482,7 +1482,7 @@ function santa(): FighterDef {
     blurb: 'Big and jolly. Hit him and you go on the Naughty List; his next hit on you is a Lump of Coal.',
     specials: { neutral: 'Gift Bomb', side: 'Sleigh Dash', up: 'Sleigh Bells', down: 'Chimney Drop' },
     halfW: 28, height: 38, hurtR: 27,
-    weight: 118,
+    weight: 112,
     walkSpeed: 300, airSpeed: 280, airAccel: 2100,
     gravity: 2500, maxFall: 980, fastFall: 1550,
     jumpSpeed: 830, airJumpSpeed: 740, airJumps: 1,
@@ -1512,11 +1512,11 @@ function santa(): FighterDef {
       // A present, tossed: it bursts open where it lands.
       nspecial: {
         frames: 34,
-        projectile: { frame: 11, def: { kind: 'bomb', look: 'gift', speed: 560, angle: 38, r: 13, lifeFrames: 90, gravity: 1600, blastR: 42, limit: 2, hit: { dmg: 9, angle: 55, bkb: 32, kbg: 64 } } },
+        projectile: { frame: 11, def: { kind: 'bomb', look: 'gift', speed: 560, angle: 38, r: 13, lifeFrames: 90, gravity: 1600, blastR: 42, limit: 1, hit: { dmg: 9, angle: 55, bkb: 32, kbg: 64 } } },
       },
       // A sleigh dash: far and fast, a good way back to the stage.
       sspecial: {
-        frames: 46, recovery: true, gravity: { from: 1, to: 24, scale: 0.15 }, lunge: { frame: 8, vx: 900, vy: 140 },
+        frames: 46, recovery: true, gravity: { from: 1, to: 20, scale: 0.3 }, lunge: { frame: 8, vx: 820, vy: 100 },
         hitboxes: [hb(8, 22, 34, 0, 28, 10, 40, 44, 84)],
       },
       // Sleigh bells: a jingling climb.
@@ -1528,12 +1528,12 @@ function santa(): FighterDef {
       // Chimney Drop: a little hop, then straight down; the landing puffs soot both ways. In the air, straight down.
       dspecial: {
         frames: 70, hop: { frame: 4, vx: 80, vy: 700 }, slam: { frame: 18, speed: 1700, landMove: 'chimneyland' },
-        hitboxes: [hb(18, 70, 0, -26, 32, 11, -70, 40, 70)],
+        hitboxes: [hb(18, 70, 0, -26, 30, 8, -70, 36, 62)],
       },
-      dspecialAir: { frames: 60, slam: { frame: 6, speed: 1700, landMove: 'chimneyland' }, hitboxes: [hb(6, 60, 0, -26, 32, 11, -70, 40, 70)] },
+      dspecialAir: { frames: 60, slam: { frame: 6, speed: 1700, landMove: 'chimneyland' }, hitboxes: [hb(6, 60, 0, -26, 30, 8, -70, 36, 62)] },
       chimneyland: {
         frames: 34,
-        hitboxes: [hb(2, 5, 0, -14, 42, 14, 80, 52, 92), hb(2, 5, 64, -16, 32, 11, 40, 48, 88), hb(2, 5, -64, -16, 32, 11, 140, 48, 88)],
+        hitboxes: [hb(2, 5, 0, -14, 40, 11, 80, 46, 80), hb(2, 5, 60, -16, 28, 9, 40, 42, 76), hb(2, 5, -60, -16, 28, 9, 140, 42, 76)],
       },
       grab: grab(32, 22, 7, 30),
       pummel: pummel(3),

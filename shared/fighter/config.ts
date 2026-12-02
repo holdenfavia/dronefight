@@ -72,6 +72,9 @@ export const MOVEMENT = {
   /** Ground friction (u/s²) when not walking. */
   friction: 2800,
   groundAccel: 3200,
+  /** Icy floors (the Frozen Pond, ADR-0093): friction and walking acceleration are this fraction of normal, so you slide. */
+  iceFriction: 0.16,
+  iceAccel: 0.4,
   /** Drift allowed during an aerial attack, as a fraction of normal air acceleration. */
   attackAirControl: 0.8,
   /** Helpless fall after an up special: drift only. */
@@ -261,8 +264,8 @@ export const SIGNATURE = {
   windup: { max: 100, perMarchFrame: 0.35, perDmg: 1.2, crunchDmg: 1.35, crunchKb: 1.3 },
   /** Elf's Sugar Rush: fills from damage dealt. Full: Jingle Bell becomes Sugar Rush. */
   sugar: { max: 100, perDealt: 2.2 },
-  /** Santa's Naughty List: hitting Santa lists you for this long; his next hit on you is a Lump of Coal. */
-  naughty: { frames: 60 * 8, coalDmg: 1.3, coalKb: 1.2 },
+  /** Santa's Naughty List: hitting Santa lists you for this long; his next smash or special on you is a Lump of Coal. */
+  naughty: { frames: 60 * 8, coalDmg: 1.25, coalKb: 1.15 },
   /** Reindeer's Glow: each aerial that lands brightens the nose. Full: the next Nose Beam is a Beacon. */
   glow: { max: 3, beaconDmg: 1.9, beaconKb: 1.5 },
   /** Gingerbread's Fresh Batch: fills from damage taken (and a little dealt). Full: the down special bakes a Fresh Batch that heals. */
