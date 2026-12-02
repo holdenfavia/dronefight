@@ -8,6 +8,8 @@ import { decodeInput, describeDrift, deserializeWorld, drawStage, encodeInput, s
 import { FIGHTERS } from '../../shared/fighter/fighters';
 import { createWorld, NO_INPUT, step, type GameEvent, type Input, type World } from '../../shared/fighter/sim';
 import { Sfx } from './audio';
+import { SEASONS } from '../../shared/seasons';
+import { signatureGauge } from '../../shared/fighter/signature';
 import { Keyboard } from './input';
 import { cheatOn, cheatRules, onCheatsChange, randomFighters, stageIds, TripleTap } from './cheats';
 import { stageBans } from './stageBans';
@@ -139,6 +141,7 @@ function startMatch(setup: MatchSetup): void {
   // Random, or a stage you banned since (ADR-0086): drawn from the open stages, here on the client too.
   const stage = drawStage(setup.stage, stageIds(), setup.stagePick ? stageBans() : [], Math.random);
   world = createWorld(stage, active.map((s) => ({ id: s.fighter, team: setup.teams ? s.team : -1 })), setup.stocks, seed, rules);
+  holidayMusic(stage);
   bots = active.map((s, i) => (s.kind === 'bot' ? createBot(i, s.level, seed) : null));
   human = active.map((s) => s.kind === 'p1');
   // Your own tag and color (ADR-0083); CPUs keep theirs.
@@ -162,6 +165,7 @@ function startMatch(setup: MatchSetup): void {
 /** An online fight starts (or, joining mid-fight, is going on and we watch). */
 function startOnline(start: MatchStart, you: number): void {
   world = createWorld(start.stage, start.fighters.map((f) => ({ id: f.fighter, team: f.team })), start.stocks, start.seed, start.rules);
+  holidayMusic(start.stage);
   bots = [];
   human = [];
   onlineYou = you;
@@ -351,6 +355,7 @@ function resume(): void {
 /** Back to the menus with CPUs fighting behind them; `screen` picks which menu. */
 function toMenu(screen: 'select' | 'main' | 'online' | 'stages' = 'main'): void {
   mode = 'menu';
+  sfx.music(false);
   confirmed = null;
   onlineMenu = false;
   onlineQueue = [];
@@ -384,6 +389,24 @@ function showResults(): void {
   ui.showResults(world, names, () => matchSetup && startMatch(matchSetup), () => toMenu('select'), () => toMenu('main'), matchSetup?.stagePick ? () => toMenu('stages') : undefined);
 }
 
+/** Holiday music plays on the Christmas stages, through the results (ADR-0093). */
+function holidayMusic(stage: string): void {
+  sfx.music((SEASONS.christmas.stages as readonly string[]).includes(stage));
+  signatureReady = [];
+}
+
+/** Which fighters' signature meters were full last frame, to jingle when a Christmas fighter's fills (ADR-0093). */
+let signatureReady: boolean[] = [];
+
+function signatureChimes(w: World): void {
+  for (const f of w.fighters) {
+    if (!SEASONS.christmas.fighters.includes(f.id)) continue;
+    const ready = signatureGauge(w, f)?.ready ?? false;
+    if (ready && signatureReady[f.slot] === false) sfx.jingle(pan(f.x));
+    signatureReady[f.slot] = ready;
+  }
+}
+
 function pan(x: number): number {
   return Math.max(-0.8, Math.min(0.8, x / 900));
 }
@@ -409,7 +432,11 @@ function playEvents(events: readonly GameEvent[], w: World = world): void {
       case 'shot': sfx.shot(e.kind, e.look, pan(w.fighters[e.slot]!.x)); break;
       case 'reflect': sfx.parry(pan(e.x)); break;
       case 'status': sfx.status(e.status, pan(w.fighters[e.slot]!.x)); break;
-      case 'explode': if (e.look === 'smoke' || e.look === 'tomato' || e.look === 'pie') sfx.land(pan(e.x)); else sfx.explode(pan(e.x)); break;
+      case 'explode':
+        if (e.look === 'smoke' || e.look === 'tomato' || e.look === 'pie') sfx.land(pan(e.x));
+        else if (e.look === 'snowball' || e.look === 'avalanche' || e.look === 'ice') sfx.snowBurst(pan(e.x));
+        else { sfx.explode(pan(e.x)); if (e.look === 'gift') sfx.jingle(pan(e.x), 0.5); }
+        break;
       case 'go': sfx.beep(true); goTimer = GO_FRAMES; break;
       default: break;
     }
@@ -441,6 +468,7 @@ function frameEffects(w: World, countdownBefore: number): void {
   const after = Math.ceil(w.countdown / 60);
   if (w.countdown > 0 && after !== countdownBefore) sfx.beep(false);
   playEvents(w.events, w);
+  signatureChimes(w);
   renderer.onEvents(w, w.events);
   renderer.tick(w);
   ui.updateHud(w);

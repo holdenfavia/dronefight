@@ -5,6 +5,7 @@ import { MATCH, SIGNATURE } from './config.js';
 import type { FighterId } from './fighters.js';
 import { createWorld, NO_INPUT, step, type Input, type World } from './sim.js';
 import { signatureGauge } from './signature.js';
+import { STAGES } from './stages.js';
 
 function skipCountdown(world: World): void {
   for (let i = 0; i < MATCH.countdownFrames; i++) step(world, []);
@@ -77,7 +78,7 @@ describe('Christmas fighters (ADR-0091)', () => {
     expect(e.hasted).toBeGreaterThan(0);
   });
 
-  it('Santa: whoever hits him goes on the Naughty List; his next hit on them is a Lump of Coal', () => {
+  it('Santa: whoever hits him goes on the Naughty List; his next smash or special on them is a Lump of Coal', () => {
     const w = duel('santa', 'brawler', 40);
     const s = w.fighters[0]!;
     const b = w.fighters[1]!;
@@ -85,15 +86,15 @@ describe('Christmas fighters (ADR-0091)', () => {
     run(w, 30, (i) => [NO_INPUT, i === 0 ? { ...NO_INPUT, aimLeft: true, attack: true } : NO_INPUT]);
     expect(b.tags[s.slot]).toBe(1);
     expect(signatureGauge(w, s)?.lit).toBe(1);
-    // Santa's ftilt on a listed foe hits harder, and takes them off the list.
+    // Santa's forward smash on a listed foe hits harder, and takes them off the list.
     const plainW = duel('santa', 'brawler', 50);
-    run(plainW, 40, tap({ aimRight: true, right: true, attack: true }));
+    run(plainW, 80, tap({ aimRight: true, attack: true, smash: true }));
     const plain = plainW.fighters[1]!.percent;
     expect(plain).toBeGreaterThan(0);
     const w2 = duel('santa', 'brawler', 50);
     w2.fighters[1]!.tags[0] = 1;
     w2.fighters[1]!.tagTime[0] = 100;
-    run(w2, 40, tap({ aimRight: true, right: true, attack: true }));
+    run(w2, 80, tap({ aimRight: true, attack: true, smash: true }));
     expect(w2.fighters[1]!.tags[0]).toBe(0);
     expect(w2.fighters[1]!.percent).toBeGreaterThan(plain * 1.2);
   });
@@ -135,5 +136,37 @@ describe('Winter Village (ADR-0091)', () => {
       frames++;
     }
     expect(w.over, `no winner after ${frames} frames`).toBe(true);
+  });
+});
+
+describe('Frozen Pond (ADR-0093): slippery ice', () => {
+  it('only the pond floor is icy', () => {
+    expect(STAGES.pond.platforms[0]!.ice).toBe(true);
+    expect(STAGES.pond.platforms.slice(1).every((p) => !p.ice)).toBe(true);
+  });
+
+  it('you slide further when you stop on the ice than on a normal floor', () => {
+    const slide = (stage: 'pond' | 'helipad') => {
+      const w = createWorld(stage, [{ id: 'brawler' }, { id: 'titan' }]);
+      skipCountdown(w);
+      w.fighters[0]!.x = -200;
+      run(w, 60, () => [{ ...NO_INPUT, right: true }]);
+      const from = w.fighters[0]!.x;
+      run(w, 40);
+      return w.fighters[0]!.x - from;
+    };
+    expect(slide('pond')).toBeGreaterThan(slide('helipad') * 3);
+  });
+
+  it('bots finish a match there', () => {
+    const w = createWorld('pond', [{ id: 'snowman' }, { id: 'elf' }, { id: 'santa' }, { id: 'brawler' }], 2, 9);
+    const bots = w.fighters.map((f) => createBot(f.slot, 3, 9));
+    let frames = 0;
+    while (!w.over && frames < 60 * 60 * 8) {
+      step(w, bots.map((b) => botInput(b, w)));
+      frames++;
+    }
+    expect(w.over, `no winner after ${frames} frames`).toBe(true);
+    expect(w.fighters.reduce((n, f) => n + f.stats.selfDestructs, 0)).toBeLessThan(6);
   });
 });

@@ -23,5 +23,5 @@ Holden asked (2026-12-02) to "add different skins for the characters". The ten r
 
 ## Consequences
 
-- Protocol 112 (`skin` on picks, room members and match fighters).
+- Protocol 114 (`skin` on picks, room members and match fighters).
 - Sheet of every skin: project files `skins/all-skins.png`.
