@@ -1,12 +1,12 @@
 // Stages (ADR-0070): one solid main platform, optional pass-through platforms, blast zones.
 
-export type StageId = 'rooftop' | 'helipad' | 'cranes' | 'harvest' | 'village';
+export type StageId = 'rooftop' | 'helipad' | 'cranes' | 'harvest' | 'village' | 'pond';
 
 /** Every stage the sim knows. Seasonal ones (ADR-0082) are offered only while their event is on (shared/seasons.ts). */
-export const STAGE_IDS: readonly StageId[] = ['rooftop', 'helipad', 'cranes', 'harvest', 'village'];
+export const STAGE_IDS: readonly StageId[] = ['rooftop', 'helipad', 'cranes', 'harvest', 'village', 'pond'];
 
 /** Seasonal stages (ADR-0082): which event each belongs to is in shared/seasons.ts. */
-export const SEASONAL_STAGE_IDS: readonly StageId[] = ['harvest', 'village'];
+export const SEASONAL_STAGE_IDS: readonly StageId[] = ['harvest', 'village', 'pond'];
 
 export interface Platform {
   x1: number;
@@ -16,6 +16,8 @@ export interface Platform {
   /** Solid platforms block from every side down to this depth; soft ones only from above. */
   solid: boolean;
   depth: number;
+  /** Icy: you slide on it (low friction, slow to get going). */
+  ice?: boolean;
 }
 
 export interface StageDef {
@@ -97,6 +99,22 @@ export const STAGES: Record<StageId, StageDef> = {
       { x1: -300, x2: -150, y: 110, solid: false, depth: 10 },
       { x1: 150, x2: 310, y: 95, solid: false, depth: 10 },
       { x1: -110, x2: 110, y: 225, solid: false, depth: 10 },
+    ],
+    blast: BLAST,
+    spawns: [{ x: -210, y: 0 }, { x: 210, y: 0 }, { x: -70, y: 0 }, { x: 70, y: 0 }],
+  },
+  // Seasonal, Christmas (ADR-0093): a frozen forest pond on a bright winter day. The ice is slippery: you slide
+  // when you stop or turn. A wooden dock low on the left, a fallen log low on the right and a footbridge up high
+  // are pass-through and not icy.
+  pond: {
+    id: 'pond',
+    name: 'Frozen Pond',
+    blurb: 'Slippery ice: you slide when you stop or turn. A dock, a fallen log and a footbridge.',
+    platforms: [
+      { x1: -400, x2: 400, y: 0, solid: true, depth: 70, ice: true },
+      { x1: -330, x2: -180, y: 90, solid: false, depth: 10 },
+      { x1: 170, x2: 310, y: 80, solid: false, depth: 10 },
+      { x1: -120, x2: 120, y: 205, solid: false, depth: 10 },
     ],
     blast: BLAST,
     spawns: [{ x: -210, y: 0 }, { x: 210, y: 0 }, { x: -70, y: 0 }, { x: 70, y: 0 }],

@@ -219,6 +219,22 @@ export const WINTER = {
   flakeCount: 70,
 } as const;
 
+/** The Frozen Pond's look (seasonal stage, ADR-0093): a bright winter day. */
+export const POND = {
+  skyTop: '#6fa8dc',
+  skyHorizon: '#cfe4f5',
+  skyBottom: '#f4f8ff',
+  mountain: '#8a9bb8',
+  forestFar: '#3f6a5a',
+  forestNear: '#2a5a42',
+  snowBank: '#eef4fc',
+  ice: '#e6f6ff',
+  bank: '#4a5a72',
+  wood: '#9a6a3a',
+  woodDark: '#6b4226',
+  bark: '#5a3a22',
+} as const;
+
 /** Online fights (ADR-0076, ADR-0088): how many server frames to keep in hand against network jitter. */
 export const ONLINE = {
   /** Frames to wait for before stepping (and again after the frames stop for a moment). */

@@ -55,11 +55,11 @@ export const SEASONS: Record<SeasonId, SeasonDef> = {
   christmas: {
     id: 'christmas',
     name: 'Christmas',
-    blurb: 'Snowman, Nutcracker, Elf, Santa, Reindeer and Gingerbread join the fight, in the Winter Village.',
+    blurb: 'Snowman, Nutcracker, Elf, Santa, Reindeer and Gingerbread join the fight, in the Winter Village and on the Frozen Pond.',
     start: { month: 12, day: 1 },
     end: { month: 12, day: 31 },
     fighters: ['snowman', 'nutcracker', 'elf', 'santa', 'reindeer', 'gingerbread'],
-    stages: ['village'],
+    stages: ['village', 'pond'],
     color: '#c8283c',
     accent: '#bfe8ff',
   },
