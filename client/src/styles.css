@@ -268,6 +268,22 @@ kbd {
 .feedback-status { min-height: 20px; font-size: 16px; color: var(--orange); text-align: center; }
 .feedback-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
+/* ---------- YouTube link: Y on the main menu ---------- */
+
+.youtube-overlay { z-index: 6; }
+.youtube-panel { width: min(520px, 100%); align-items: stretch; }
+.youtube-panel h2 { text-align: center; }
+.youtube-link {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--orange);
+  text-align: center;
+  word-break: break-all;
+  user-select: text;
+}
+.youtube-link:hover { color: var(--paper); }
+
 /* ---------- Cheat codes (ADR-0077): three quick Space taps on a menu ---------- */
 
 .cheat-overlay { z-index: 6; }
