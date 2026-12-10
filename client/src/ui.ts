@@ -54,6 +54,8 @@ const STORAGE_KEY = 'dronefight.brawl.setup.v3';
 const FEEDBACK_NAME_KEY = 'dronefight.feedback.name';
 /** Where the Feedback form posts (server/src/feedback.ts). */
 const FEEDBACK_URL = '/api/feedback';
+/** The YouTube link Y shows on the main menu. Swap this one line to change it. */
+export const YOUTUBE_URL = 'https://www.youtube.com/';
 /** Longest note the form allows (matches the server's FEEDBACK_MAX_TEXT). */
 const FEEDBACK_MAX_TEXT = 1000;
 
@@ -291,6 +293,8 @@ export class Ui {
   private feedbackForm: HTMLElement | null = null;
   /** The open cheat code box, if any (ADR-0077). */
   private cheatBox: HTMLElement | null = null;
+  /** The open YouTube link box (Y on the main menu), if any. */
+  private youtubeBox: HTMLElement | null = null;
   /** The stage screen is the online room's (ADR-0086), not this keyboard's. */
   private stagesOnline = false;
   /** Made a room and waiting for it: its Match settings screen opens first (ADR-0086). */
@@ -339,6 +343,7 @@ export class Ui {
 
   private show(id: ScreenId, screen: HTMLElement, focus: HTMLButtonElement[] = [], focusIndex = 0): void {
     const sameScreen = this.screenId === id;
+    if (!sameScreen) this.closeYoutube();
     const scroll = sameScreen ? this.screen?.scrollTop ?? 0 : 0;
     this.screen?.remove();
     this.screen = screen;
@@ -353,6 +358,7 @@ export class Ui {
 
   hideMenu(): void {
     this.closeFeedback();
+    this.closeYoutube();
     this.feedbackButton.hidden = true;
     this.screen?.remove();
     this.screen = null;
@@ -386,6 +392,15 @@ export class Ui {
     }
     if (this.cheatBox) {
       if (code === 'Escape') this.closeCheats();
+      return true;
+    }
+    if (this.youtubeBox) {
+      if (code === 'Escape' || code === 'KeyY') {
+        this.handlers.onClick();
+        this.closeYoutube();
+      } else if (code === 'Enter' || code === 'NumpadEnter') {
+        this.youtubeBox.querySelector('a')?.click();
+      }
       return true;
     }
     const up = code === 'KeyW' || code === 'ArrowUp';
@@ -425,6 +440,11 @@ export class Ui {
         return true;
       }
       return false;
+    }
+    if (id === 'main' && code === 'KeyY') {
+      this.handlers.onClick();
+      this.openYoutube();
+      return true;
     }
     if (id === 'select') {
       if (enter) {
@@ -568,6 +588,7 @@ export class Ui {
   /** The cheat code box (ADR-0077): opened by three quick Space taps on any menu. Type a code, Enter. */
   openCheats(): void {
     if (this.cheatBox || this.feedbackForm) return;
+    this.closeYoutube();
     const overlay = el('div', 'screen modal cheat-overlay');
     const panel = el('form', 'panel cheat-panel');
     const input = el('input', 'cheat-input');
@@ -632,6 +653,47 @@ export class Ui {
     this.feedbackButton.hidden = !this.screen;
   }
 
+  // ------------------------------------------------------------------------------------------- YouTube link
+
+  /** Y on the main menu: a box with a YouTube link the player clicks to open in a new tab (never opened by itself). */
+  openYoutube(): void {
+    if (this.youtubeBox || this.cheatBox || this.feedbackForm) return;
+    const overlay = el('div', 'screen modal youtube-overlay');
+    const panel = el('div', 'panel youtube-panel');
+    const link = el('a', 'youtube-link', YOUTUBE_URL);
+    link.href = YOUTUBE_URL;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.onclick = () => {
+      this.handlers.onClick();
+      this.closeYoutube();
+    };
+    const close = el('button', 'back', 'Close');
+    close.type = 'button';
+    close.onclick = () => {
+      this.handlers.onClick();
+      this.closeYoutube();
+    };
+    const row = el('div', 'feedback-actions');
+    row.append(close);
+    panel.append(el('h2', '', 'YouTube'), el('div', 'feedback-sub', 'Click the link to open it in a new tab.'), link, row,
+      el('div', 'menu-hint', 'Enter to open · Esc or Y to close'));
+    overlay.onclick = (e) => {
+      if (e.target === overlay) this.closeYoutube();
+    };
+    overlay.appendChild(panel);
+    this.root.appendChild(overlay);
+    this.youtubeBox = overlay;
+    this.feedbackButton.hidden = true;
+  }
+
+  closeYoutube(): void {
+    if (!this.youtubeBox) return;
+    this.youtubeBox.remove();
+    this.youtubeBox = null;
+    this.feedbackButton.hidden = !this.screen;
+  }
+
   /** A cheat turned on or off: redraw the roster, and as host, share rule cheats with the room. */
   private cheatsChanged(): void {
     const roster = rosterIds();
@@ -678,7 +740,7 @@ export class Ui {
       list.appendChild(b);
       return b;
     });
-    page.append(list, ...seasonBanners(), el('div', 'menu-hint', 'W S or ↑ ↓ to choose · Enter to pick · Esc back'), wipNotice());
+    page.append(list, ...seasonBanners(), el('div', 'menu-hint', 'W S or ↑ ↓ to choose · Enter to pick · Esc back · Y YouTube'), wipNotice());
     this.show('main', page, buttons);
   }
 
